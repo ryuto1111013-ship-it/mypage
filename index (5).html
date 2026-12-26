@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8-A マイページ</title>
+<style>
+:root{--board:#1f4d3d;--paper:#fbfcfa;--ink:#1c2321;--sub:#5d6964;--rule:#cfdcd5;--chalk:#ffe27a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 "Hiragino Maru Gothic ProN",system-ui,sans-serif}
+header{background:var(--board);color:#fff;padding:20px 18px;border-bottom:6px solid #a9855a}
+h1{margin:0;font-size:22px}
+header p{margin:4px 0 0;color:var(--chalk);font-size:14px}
+main{max-width:520px;margin:auto;padding:4px 18px 32px}
+h2{font-size:16px;color:var(--board);margin:26px 0 6px;border-bottom:2px solid var(--board)}
+pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+ul{list-style:none;margin:0;padding:0}
+li{padding:8px 0;border-bottom:1px solid var(--rule);white-space:pre-wrap}
+li small{display:block;color:var(--sub)}
+#status{padding:32px 0;text-align:center;color:var(--sub);white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header><h1>8-A マイページ</h1><p id="who"></p></header>
+<main>
+  <div id="status" role="status">読み込み中…</div>
+  <div id="content" hidden>
+    <section id="noticeBox" hidden><h2>重要なお知らせ</h2><pre id="notice"></pre></section>
+    <h2>今日の時間割</h2><pre id="today"></pre>
+    <h2>次の登校日</h2><pre id="next"></pre>
+    <h2>提出物</h2><ul id="homework"></ul>
+    <section id="testBox" hidden><h2>テスト範囲</h2><ul id="test"></ul></section>
+  </div>
+</main>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+// ▼ 自分の値に書き換える
+const LIFF_ID = "2012192473-v1sJ3CdE";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbz0GSMgpro9pDVWWEGTHuXNE-YxseeE1W-6W-CMVAlxWCj9OoJKY5aywYXJAbVBEezt/exec";
+
+const $ = id => document.getElementById(id);
+
+function addItem(list, title, detail) {
+  const li = document.createElement("li");
+  li.textContent = title;
+  if (detail) {
+    const s = document.createElement("small");
+    s.textContent = detail;
+    li.appendChild(s);
+  }
+  $(list).appendChild(li);
+}
+
+async function start() {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login(); return; }
+
+    const res = await fetch(GAS_URL + "?api=mypage", {
+      method: "POST",
+      body: JSON.stringify({ idToken: liff.getIDToken() })
+    });
+    const d = await res.json();
+
+    if (d.relogin) { liff.logout(); location.reload(); return; }
+    if (!d.ok) { $("status").textContent = d.message; return; }
+
+    $("who").textContent = d.name + "さん";
+    $("today").textContent = d.today;
+    $("next").textContent = d.next;
+    if (d.notice) { $("notice").textContent = d.notice; $("noticeBox").hidden = false; }
+    d.homework.forEach(h => addItem("homework", h.subject + "　" + h.homework, h.limit && "締切 " + h.limit));
+    if (!d.homework.length) addItem("homework", "登録されている提出物はありません");
+    if (d.test.length) {
+      d.test.forEach(t => addItem("test", t.subject, t.range));
+      $("testBox").hidden = false;
+    }
+    $("status").hidden = true;
+    $("content").hidden = false;
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "読み込めませんでした。\n通信を確認して、開き直してください。";
+  }
+}
+start();
+</script>
+</body>
+</html>
